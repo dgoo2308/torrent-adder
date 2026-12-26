@@ -535,20 +535,28 @@ def extract_torrent_name(torrent_source):
 def detect_tv_show(name, tv_shows):
     """Try to match torrent name to existing TV show directory"""
     
-    # Common TV patterns: Show.Name.S01E01, Show Name S01E01, etc.
-    # Extract potential show name (everything before SxxExx)
-    tv_pattern = re.match(r'^(.+?)[.\s][Ss]\d{1,2}[Ee]\d{1,2}', name)
+    # Common TV patterns: Show.Name.S01E01, Show Name S01E01, season packs
+    # (Show.Name.S01.1080p, Show Name Season 1). Extract everything before them.
+    tv_pattern = re.match(
+        r'^(.+?)[.\s_-]+(?:[Ss]\d{1,2}(?=[Ee]\d|[^A-Za-z0-9]|$)|[Ss]eason[.\s_-]*\d{1,2})',
+        name)
     if not tv_pattern:
         return None
-    
-    # Normalize: "Spartacus.House.of.Ashur" -> "spartacus house of ashur"
-    potential_show = tv_pattern.group(1).replace('.', ' ').replace('-', ' ').strip().lower()
-    
+
+    def normalize(s):
+        # "Spartacus.House.of.Ashur" -> "spartacus house of ashur";
+        # drop a trailing year: "The.Institute.2025" / "Doctor Who (2005)"
+        s = re.sub(r'[._\-()\[\]]', ' ', s).lower()
+        s = re.sub(r'\s+', ' ', s).strip()
+        return re.sub(r'\s(19|20)\d{2}$', '', s)
+
+    potential_show = normalize(tv_pattern.group(1))
+
     best_match = None
     best_score = 0
-    
+
     for show in tv_shows:
-        show_normalized = show.lower()
+        show_normalized = normalize(show)
         
         # Exact match
         if potential_show == show_normalized:
